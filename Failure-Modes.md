@@ -12,7 +12,8 @@ Every failure state the pipeline can encounter, with prescribed behavior. No fai
 | 2 | Sanitizer failure | Critical | No | N/A |
 | 3 | Schema validation failure | High | Partial | N/A |
 | 4 | Invariant failure | Critical | Falls back to R0+R1 | N/A |
-| 5 | Compatibility failure | Medium-Critical | Depends | N/A |
+| 5 | Compatibility failure (9 checks) | Medium-Critical | Depends | N/A |
+| 5a | Blast-radius warning | Medium | Yes (with confirmation) | N/A |
 | 6 | nginx -t failure | Critical | No | Yes |
 | 7 | Reload failure | Critical | No | Yes |
 | 8 | Partial remote failure | Critical | No (stops fanout) | Offered |
@@ -67,15 +68,41 @@ Every failure state the pipeline can encounter, with prescribed behavior. No fai
 
 ---
 
-### 5. Compatibility Failure
+### 5. Compatibility Failure (Phase 2 — Compatibility Checker)
 
-**Trigger:** Generated config uses directives or features not supported by the target nginx version.
+**Trigger:** The compatibility checker detects an issue with the proposed configuration. The checker runs 9 pre-deployment safety checks:
+
+| # | Check | What It Validates |
+|---|-------|-------------------|
+| 1 | Nginx version compatibility | Directives supported by the target nginx version |
+| 2 | Directive support | No deprecated or unknown directives |
+| 3 | Module availability | Required modules (e.g., `ngx_http_ssl_module`) are loaded |
+| 4 | Upstream health | Referenced upstreams are defined and reachable |
+| 5 | SSL certificate validity | Cert files exist, are not expired, chain is complete |
+| 6 | Rate limit sanity | Rate limit values are within reasonable bounds |
+| 7 | Include path resolution | All `include` paths resolve to existing files |
+| 8 | Worker connection capacity | `worker_connections` sufficient for expected load |
+| 9 | Shared memory zones | `limit_req_zone` / `limit_conn_zone` sizes are adequate |
 
 **Behavior:**
 - **Critical incompatibility** (would cause nginx -t failure): Block deploy entirely. Emit the incompatible directive(s) and the required minimum nginx version.
 - **Non-critical incompatibility** (directive ignored but nginx starts): Stage the config with a warning. Do not auto-deploy. Let operator decide.
 
-**Recovery:** Upgrade nginx or adjust the generated config manually.
+**Recovery:** Upgrade nginx, install missing modules, or adjust the generated config manually.
+
+### 5a. Blast-Radius Warning (Phase 2)
+
+**Trigger:** The blast-radius analyzer scores a proposed change above the warning threshold.
+
+**Behavior:** The blast-radius score is computed from four factors:
+- **Scope** — exact-location (low) vs. server-block (medium) vs. global (high)
+- **Traffic exposure** — estimated percentage of requests affected
+- **Reversibility** — whether the change can be cleanly rolled back
+- **Dependency count** — number of other configs or includes affected
+
+High blast-radius changes (score >= 7.0) trigger an explicit confirmation prompt at the decision gate (Layer 4). The score and breakdown are displayed alongside the proposed change. This is a warning, not a hard block -- the operator can proceed after review.
+
+**Recovery:** Consider narrowing the scope (Invariant 17) or splitting the change into smaller, lower-risk steps.
 
 ---
 

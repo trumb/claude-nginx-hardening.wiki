@@ -28,6 +28,7 @@ Displays the interactive menu for selecting a workflow.
 | `recipe <action>` | Manage recipes (create, run, list, edit) | R0+R1 |
 | `exceptions <action>` | Manage exceptions (review, create, renew) | R0+R1 |
 | `rollback` | Rollback a previous deployment | R0+R1 (preview) |
+| `learnings <action>` | Manage learnings (list, promote, compact, export) | R0+R1 |
 
 ### Natural language
 
@@ -186,3 +187,155 @@ If anything fails after step 4:
 | `NH_SSH_USER` | SSH username |
 | `NH_SSH_KEY` | Path to SSH private key |
 | `NH_SSH_PASS_ENV` | Name of env var containing SSH password |
+
+---
+
+## /harden-nginx rollback
+
+Restore nginx configuration from timestamped backups with safety validation.
+
+### Usage
+
+```
+/harden-nginx rollback                  # List available backups
+/harden-nginx rollback --preview        # Preview diff of most recent backup
+/harden-nginx rollback --apply          # Restore from most recent backup
+/harden-nginx rollback --select <id>    # Restore a specific backup
+/harden-nginx rollback --json           # Machine-readable backup list
+```
+
+### What it does
+
+1. **List** -- Scans backup directories for timestamped `.bak` files
+2. **Preview** -- Shows a diff between current config and selected backup
+3. **Validate** -- Runs `nginx -t` on the backup config before restoring
+4. **Restore** -- Copies the backup over the current config
+5. **Reload** -- Runs `nginx -t` + reload after restoration
+6. **Record** -- Updates CHANGELOG.md with rollback details
+
+### Safety checks
+
+- Pre-restore `nginx -t` validation against the backup config
+- Creates a safety backup of the current (pre-rollback) config
+- Aborts if backup file is missing, corrupt, or fails syntax check
+- Never performs `--force` operations (Invariant 11)
+
+---
+
+## /harden-nginx exceptions
+
+Manage security exceptions -- review active exceptions, create new ones, renew expiring ones.
+
+### Usage
+
+```
+/harden-nginx exceptions                    # List all active exceptions
+/harden-nginx exceptions --review           # Review with expiry status
+/harden-nginx exceptions --create           # Create a new exception
+/harden-nginx exceptions --renew <id>       # Renew an expiring exception
+/harden-nginx exceptions --json             # Machine-readable output
+```
+
+### Exception lifecycle
+
+1. **Create** -- Requires finding ID, reason, compensating control, owner, and approval reference (Invariant 12)
+2. **Active** -- Suppresses the bound finding in audit/analysis runs
+3. **Nag** -- Severity-based reminders at 90/60/30 days before expiry (critical), or at expiry (high/low)
+4. **Expired** -- Critical exceptions block deploy; high/low exceptions warn only
+5. **Renew** -- Extends expiry (max 365 days per Invariant 14), requires updated justification
+
+### Tiered expiry behavior
+
+| Severity | Nag Schedule | Deploy Block on Expiry? |
+|----------|-------------|------------------------|
+| Critical | 90, 60, 30 days before expiry | Yes |
+| High | At expiry | No (warn only) |
+| Low | At expiry | No (warn only) |
+
+### Constraints
+
+- Cannot override invariants 1-11 (Invariant 13)
+- Both reason and compensating control are mandatory, non-empty (Invariant 12)
+- Maximum lifetime: 365 days (Invariant 14)
+
+---
+
+## /harden-nginx learnings
+
+Manage the learnings knowledge base -- list, promote, compact, and export entries.
+
+### Usage
+
+```
+/harden-nginx learnings                         # List all learnings (summary)
+/harden-nginx learnings list                     # List with filtering
+/harden-nginx learnings list --category 5        # Filter by attack category
+/harden-nginx learnings list --status active      # Filter by status
+/harden-nginx learnings promote <id>             # Promote draft to active
+/harden-nginx learnings compact                  # Merge related entries
+/harden-nginx learnings export                   # Export as markdown
+/harden-nginx learnings export --json            # Export as JSON
+```
+
+### Subcommands
+
+| Subcommand | Description |
+|-----------|-------------|
+| `list` | List learnings with optional filters (category, status, date range, search) |
+| `promote` | Move a learning from `draft` to `active` status |
+| `compact` | Merge related learnings, preserving aggregate hit counts and earliest dates (Invariant 16) |
+| `export` | Export learnings as markdown or JSON for external consumption |
+
+### Compaction rules (Invariant 16)
+
+- Merged hit counts must sum correctly
+- `first_seen` must be the earliest date across merged entries
+- `last_seen` must be the latest date across merged entries
+- Compacted entries reference the IDs of their source entries
+
+---
+
+## --json Flag (All Commands)
+
+All commands support `--json` for machine-readable output suitable for CI/CD pipelines, scripting, and external tool integration.
+
+### Usage
+
+```
+/harden-nginx audit --json
+/harden-nginx analyze-logs --json
+/harden-nginx rollback --json
+/harden-nginx exceptions --json
+/harden-nginx learnings list --json
+```
+
+### Output structure
+
+JSON output follows a consistent envelope format:
+
+```json
+{
+  "version": "2.0",
+  "command": "audit",
+  "timestamp": "2026-03-23T19:30:00Z",
+  "status": "success",
+  "findings": [...],
+  "summary": {...}
+}
+```
+
+### Finding IDs
+
+Every finding includes a stable finding ID (`FID-<category>-<hash>`) for traceability:
+
+```json
+{
+  "id": "FID-04-a1b2c3d4",
+  "category": 4,
+  "severity": "high",
+  "title": "Exposed .env file",
+  "blast_radius": { "score": 7.2, "scope": "server-block", "reversible": true }
+}
+```
+
+Finding IDs are stable across runs, enabling exception binding, trend analysis, and cross-referencing between audit and log analysis results.

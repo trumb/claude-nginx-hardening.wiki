@@ -1,25 +1,25 @@
 # Threat Feeds
 
-The plugin integrates with threat intelligence feeds to enrich findings and enable proactive IoC response.
+The plugin integrates with 10 built-in threat intelligence feeds to enrich findings and enable proactive IoC response. All feeds are active and operational.
 
 ---
 
 ## Built-in Feeds
 
-The plugin includes support for 10 built-in threat intelligence feeds:
+| # | Feed | Auth Required | Data Type | Default Polling | Status |
+|---|------|--------------|-----------|----------------|--------|
+| 1 | **CISA KEV** | No | CVEs (actively exploited) | Daily | Active |
+| 2 | **URLhaus** | No | Malware URLs | Every 4 hours | Active |
+| 3 | **ThreatFox** | No | IoCs (multi-malware) | Every 6 hours | Active |
+| 4 | **OpenPhish** | No | Phishing URLs | Every 12 hours | Active |
+| 5 | **Blocklist.de** | No | Attacker IPs | Every 6 hours | Active |
+| 6 | **Feodo Tracker** | No | C2 IPs (botnet) | Every 6 hours | Active |
+| 7 | **AlienVault OTX** | Yes (`NH_OTX_TOKEN`) | Multi-type (IPs, domains, URLs) | Every 6 hours | Active |
+| 8 | **Emerging Threats** | Yes (`NH_ET_TOKEN`) | Suricata rules | Daily | Active |
+| 9 | **PhishTank** | Optional (`NH_PHISHTANK_TOKEN`) | Phishing URLs | Every 12 hours | Active |
+| 10 | **NVD/CVE API** | Optional (`NH_NVD_TOKEN`) | CVE details with CVSS | Daily | Active |
 
-| # | Feed Name | Description | Default Polling |
-|---|-----------|-------------|----------------|
-| 1 | **NVD** | NIST National Vulnerability Database -- CVE data with CVSS scores and affected products | Daily |
-| 2 | **ExploitDB** | Exploit Database -- public exploits and corresponding vulnerable software | Daily |
-| 3 | **Abuse IPDB** | AbuseIPDB -- community-reported malicious IP addresses | Every 6 hours |
-| 4 | **AlienVault OTX** | Open Threat Exchange -- community-sourced threat indicators (IPs, domains, URLs) | Every 6 hours |
-| 5 | **Emerging Threats** | Proofpoint Emerging Threats -- Snort/Suricata rules with IP/domain indicators | Daily |
-| 6 | **CISA KEV** | CISA Known Exploited Vulnerabilities Catalog -- actively exploited CVEs | Daily |
-| 7 | **URLhaus** | abuse.ch URLhaus -- malicious URLs used for malware distribution | Every 4 hours |
-| 8 | **Feodo Tracker** | abuse.ch Feodo Tracker -- botnet C2 IP addresses | Every 6 hours |
-| 9 | **PhishTank** | Community-verified phishing URLs | Every 12 hours |
-| 10 | **ThreatFox** | abuse.ch ThreatFox -- IoCs from various malware families | Every 6 hours |
+Feeds 1-6 require no authentication and work out of the box. Feeds 7-8 require API tokens. Feeds 9-10 work without tokens but have higher rate limits with authentication.
 
 ---
 
@@ -28,15 +28,28 @@ The plugin includes support for 10 built-in threat intelligence feeds:
 ### Check a specific feed
 
 ```
-/harden-nginx ioc --feed nvd
-/harden-nginx ioc --feed abuse-ipdb
 /harden-nginx ioc --feed cisa-kev
+/harden-nginx ioc --feed urlhaus
+/harden-nginx ioc --feed threatfox
+/harden-nginx ioc --feed openphish
+/harden-nginx ioc --feed blocklist-de
+/harden-nginx ioc --feed feodo
+/harden-nginx ioc --feed alienvault-otx
+/harden-nginx ioc --feed emerging-threats
+/harden-nginx ioc --feed phishtank
+/harden-nginx ioc --feed nvd
 ```
 
 ### Check all configured feeds
 
 ```
 /harden-nginx ioc --feed all
+```
+
+### Check feeds with staging
+
+```
+/harden-nginx ioc --feed all --apply
 ```
 
 ### Check feeds in a recipe
@@ -46,12 +59,34 @@ steps:
   - action: "check-ioc-feeds"
     params:
       feed_urls:
-        - "nvd"
-        - "abuse-ipdb"
         - "cisa-kev"
+        - "urlhaus"
+        - "threatfox"
+        - "blocklist-de"
       match_fields:
         - "path_class"
         - "scanner_family"
+        - "remote_addr_class"
+```
+
+---
+
+## Authentication
+
+Feed authentication is configured exclusively through environment variables. The plugin never prompts for credentials or stores them in config files (Invariant 18).
+
+| Variable | Feed | Required |
+|----------|------|----------|
+| `NH_OTX_TOKEN` | AlienVault OTX | Yes |
+| `NH_ET_TOKEN` | Emerging Threats | Yes |
+| `NH_PHISHTANK_TOKEN` | PhishTank | Optional (higher rate limit) |
+| `NH_NVD_TOKEN` | NVD/CVE API | Optional (higher rate limit) |
+
+Example:
+```bash
+export NH_OTX_TOKEN="your-otx-api-key-here"
+export NH_ET_TOKEN="your-et-api-key-here"
+export NH_NVD_TOKEN="your-nvd-api-key-here"
 ```
 
 ---
@@ -92,36 +127,15 @@ steps:
 
 ---
 
-## Authentication
-
-Feed authentication is configured exclusively through environment variables. The plugin never prompts for credentials or stores them in config files.
-
-| Variable Pattern | Purpose |
-|-----------------|---------|
-| `NH_FEED_{NAME}_API_KEY` | API key for authenticated feeds |
-| `NH_FEED_{NAME}_TOKEN` | Bearer token for OAuth-protected feeds |
-| `NH_FEED_{NAME}_USERNAME` | Basic auth username |
-| `NH_FEED_{NAME}_PASSWORD` | Basic auth password |
-
-Example:
-```bash
-export NH_FEED_ALIENVAULT_API_KEY="your-otx-api-key-here"
-export NH_FEED_ABUSE_IPDB_API_KEY="your-abuseipdb-key-here"
-```
-
-Invariant 18 ensures credentials never appear in chat, learnings, changelog, recipes, commits, or artifacts.
-
----
-
 ## Polling Intervals
 
-| Interval | Use Case |
-|----------|----------|
-| Every 4 hours | High-volume feeds with frequent updates (URLhaus) |
-| Every 6 hours | Active threat feeds (Abuse IPDB, AlienVault OTX, Feodo, ThreatFox) |
-| Every 12 hours | Moderate-frequency feeds (PhishTank) |
-| Daily | Reference databases (NVD, ExploitDB, CISA KEV, Emerging Threats) |
-| Custom | User-defined intervals for custom feeds |
+| Interval | Use Case | Feeds |
+|----------|----------|-------|
+| Every 4 hours | High-volume feeds with frequent updates | URLhaus |
+| Every 6 hours | Active threat feeds | ThreatFox, Blocklist.de, Feodo Tracker, AlienVault OTX |
+| Every 12 hours | Moderate-frequency feeds | OpenPhish, PhishTank |
+| Daily | Reference databases | CISA KEV, Emerging Threats, NVD |
+| Custom | User-defined intervals | Custom feeds |
 
 Polling state is persisted locally to avoid re-processing indicators. If a feed is unavailable, the pipeline continues without it and marks results as `partial` (Failure Policy, state 1).
 

@@ -24,11 +24,21 @@ Displays the interactive menu for selecting a workflow.
 | `analyze-logs` | Analyze access logs for attack patterns | R0+R1 |
 | `deploy` | Deploy staged changes | W1 (requires explicit target) |
 | `full` | Complete lifecycle: analyze, audit, review, stage, deploy | R0+R1 |
-| `ioc <source>` | Respond to indicator of compromise | R0+R1 |
-| `recipe <action>` | Manage recipes (create, run, list, edit) | R0+R1 |
+| `ioc <source>` | IoC/threat intel — 3 response modes (advisory/stage/emergency), 10 built-in feeds | R0+R1 |
+| `recipe <action>` | Recipe management — create, run, list, edit, install, export workflows | R0+R1 |
+| `aging <action>` | Rule aging — scan for stale rules, report staleness, tag for review | R0+R1 |
 | `exceptions <action>` | Manage exceptions (review, create, renew) | R0+R1 |
 | `rollback` | Rollback a previous deployment | R0+R1 (preview) |
 | `learnings <action>` | Manage learnings (list, promote, compact, export) | R0+R1 |
+
+### Global Flags
+
+| Flag | Description |
+|------|-------------|
+| `--json` | Machine-readable JSON output |
+| `--profile <name>` | Select environment profile (edge-public, internal-only, api-gateway, static-site, reverse-proxy-app, high-risk-lockdown) |
+| `--apply` | Enable local writes (W1) |
+| `--deploy` | Enable full enforcement (W1+W2+X1) |
 
 ### Natural language
 
@@ -38,6 +48,8 @@ The plugin also responds to natural language:
 - "full run" / "do everything" -- routes to complete lifecycle
 - "deploy the changes" / "apply it" -- routes to deployment
 - "check for IoCs" / "respond to this CVE" -- routes to IoC response
+- "run the weekly scan recipe" -- routes to recipe execution
+- "check for stale rules" -- routes to rule aging
 
 ---
 
@@ -339,3 +351,28 @@ Every finding includes a stable finding ID (`FID-<category>-<hash>`) for traceab
 ```
 
 Finding IDs are stable across runs, enabling exception binding, trend analysis, and cross-referencing between audit and log analysis results.
+
+---
+
+## /harden-nginx aging
+
+Detect and report stale blocking rules that are no longer matching traffic.
+
+### Usage
+
+```
+/harden-nginx aging scan                # Scan deployed rules for staleness
+/harden-nginx aging report              # Generate staleness report
+/harden-nginx aging tag                 # Tag stale rules for human review
+/harden-nginx aging scan --json         # Machine-readable output
+```
+
+### What it does
+
+1. **Scan** -- Analyzes deployed rules against recent log data to identify rules with no hits
+2. **Report** -- Generates a report with hit counts, last-seen dates, and age metrics
+3. **Tag** -- Adds structured annotations to stale rules for human review
+
+### Design constraint
+
+Rule aging never auto-removes rules (Invariant 1 -- additive-only). Stale rules are flagged for human review only.

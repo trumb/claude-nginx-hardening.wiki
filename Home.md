@@ -10,7 +10,7 @@
 
 `claude-nginx-hardening` is a Claude Code plugin that audits nginx configurations, analyzes access logs for attack patterns, generates blocking rules, and deploys hardening changes through a gated 5-layer security pipeline. It covers 35 attack categories, enforces 18 invariants, and supports 6 environment profiles.
 
-**Current status:** Phase 2 complete. Phase 3 (recipes, IoC/threat intel, scheduled workflows) planned.
+**Current status:** v1.0.0 — All 3 phases complete. IoC/threat intel (10 built-in feeds), recipe system with scheduling, canary deployment, rule aging, environment profiles all active.
 
 ---
 

@@ -1,6 +1,6 @@
 # Recipes
 
-Recipes are composable, schedulable sequences of actions that perform analysis, auditing, deployment, and maintenance tasks.
+Recipes are composable, schedulable sequences of actions that perform analysis, auditing, deployment, and maintenance tasks. Fully operational with create, run, list, edit, install, and export support.
 
 ---
 
@@ -14,6 +14,19 @@ A recipe is a saved workflow that defines:
 - What confirmations are required
 
 Recipes enable repeatable security workflows without re-specifying parameters each time.
+
+---
+
+## Recipe Commands
+
+| Subcommand | Description |
+|---|---|
+| `recipe create` | Interactive builder for new recipes |
+| `recipe run <name>` | Execute a saved recipe |
+| `recipe list` | List all available recipes with status |
+| `recipe edit <name>` | Edit an existing recipe |
+| `recipe install <name>` | Install recipe as cron job or systemd timer |
+| `recipe export <name>` | Export recipe as portable YAML |
 
 ---
 
@@ -54,7 +67,7 @@ Recipe 'weekly-scan' created successfully.
 
 ### Organic Capture ("Save This Run")
 
-After completing an analysis run, you can save it as a recipe:
+After completing any manual analysis run, the plugin offers to save it as a recipe:
 
 ```
 Run complete. Save this run as a recipe? [y/n]: y
@@ -65,11 +78,97 @@ Schedule: manual
 Recipe saved.
 ```
 
+This captures the exact sequence of actions and parameters used in the manual session for future reuse.
+
+---
+
+## Running a Recipe
+
+```
+/harden-nginx recipe run weekly-scan
+
+Running recipe: weekly-scan
+Profile: edge-public
+Steps: 3 (audit-config, analyze-logs, compact-learnings)
+
+Step 1/3: audit-config... PASS (4 findings: 0 high, 2 medium, 2 low)
+Step 2/3: analyze-logs... PASS (147 events, 12 findings)
+Step 3/3: compact-learnings... PASS (3 entries merged)
+
+Recipe complete. 16 findings total.
+```
+
+---
+
+## Listing Recipes
+
+```
+/harden-nginx recipe list
+
+Available recipes:
+  weekly-scan          Weekly full config audit and log analysis      cron (Sun 02:00)
+  daily-log-audit      Analyze nginx access and error logs daily      cron (daily 02:00)
+  incident-response    Emergency workflow for active attack           manual
+  monthly-audit        Monthly compliance audit with report           systemd-timer (1st)
+
+4 recipes found.
+```
+
+---
+
+## Installing a Recipe (Scheduling)
+
+### Cron
+
+```
+/harden-nginx recipe install weekly-scan --cron
+
+Installing cron job for 'weekly-scan'...
+Cron entry: 0 2 * * 0 /path/to/claude-code run recipe weekly-scan
+Installed successfully.
+```
+
+### Systemd Timer
+
+```
+/harden-nginx recipe install weekly-scan --systemd
+
+Generated:
+  outputs/systemd/weekly-scan.service
+  outputs/systemd/weekly-scan.timer
+
+Install with:
+  sudo cp outputs/systemd/weekly-scan.* /etc/systemd/system/
+  sudo systemctl enable --now weekly-scan.timer
+```
+
+### Remote
+
+```
+/harden-nginx recipe install daily-log-audit --remote
+
+Requires: NH_SSH_HOST, NH_SSH_USER, NH_SSH_KEY environment variables
+Deploying cron job to remote host...
+Installed successfully on web-prod-01.
+```
+
+---
+
+## Exporting a Recipe
+
+```
+/harden-nginx recipe export weekly-scan
+
+Exported to: outputs/recipes/weekly-scan.yaml
+```
+
+Exported recipes are portable YAML files that can be shared, version-controlled, and imported on other systems.
+
 ---
 
 ## Recipe Format
 
-Recipes are stored as markdown files with YAML frontmatter:
+Recipes are stored as markdown files with YAML frontmatter in `learnings/recipes/`:
 
 ```yaml
 ---
@@ -99,7 +198,9 @@ steps:
   - action: "check-ioc-feeds"
     params:
       feed_urls:
-        - "https://ioc.example.com/nginx-threats.json"
+        - "cisa-kev"
+        - "urlhaus"
+        - "threatfox"
       match_fields:
         - "path_class"
         - "scanner_family"
@@ -126,49 +227,6 @@ outputs:
 | `deploy` | Deploy generated rules to nginx configuration | W1+W2+X1 |
 | `compact-learnings` | Consolidate and deduplicate learnings | W1 |
 | `sync-repos` | Synchronize configuration or rule repositories | W2 |
-
----
-
-## Scheduling
-
-### Cron
-
-Recipes with `schedule_mode: "cron"` can be installed as cron jobs:
-
-```
-/harden-nginx recipe schedule daily-log-audit
-
-Deployment target [local/remote/generate-only]: local
-Installing cron job for 'daily-log-audit'...
-Cron entry: 0 2 * * * /path/to/claude-code run recipe daily-log-audit
-Installed successfully.
-```
-
-### Systemd Timer
-
-Recipes with `schedule_mode: "systemd-timer"` generate systemd unit files:
-
-```
-/harden-nginx recipe schedule weekly-scan --target generate-only
-
-Generated:
-  outputs/systemd/weekly-scan.service
-  outputs/systemd/weekly-scan.timer
-
-Install with:
-  sudo cp outputs/systemd/weekly-scan.* /etc/systemd/system/
-  sudo systemctl enable --now weekly-scan.timer
-```
-
-### Remote
-
-Recipes can be scheduled on remote hosts via SSH:
-
-```
-/harden-nginx recipe schedule daily-log-audit --target remote
-
-Requires: NH_SSH_HOST, NH_SSH_USER, NH_SSH_KEY environment variables
-```
 
 ---
 

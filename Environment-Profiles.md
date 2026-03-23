@@ -1,6 +1,16 @@
 # Environment Profiles
 
-The plugin defines 6 environment profiles that control which rule classes, analysis levels, and deployment behaviors are available.
+The plugin defines 6 environment profiles that control which rule classes, analysis levels, and deployment behaviors are available. Profiles are active and selectable via the `--profile` flag on `audit`, `analyze-logs`, and the main `/harden-nginx` command.
+
+## Profile Selection
+
+```
+/harden-nginx audit --profile edge-public
+/harden-nginx analyze-logs --profile api-gateway
+/harden-nginx --profile high-risk-lockdown
+```
+
+When `--profile` is not specified, the plugin auto-detects the appropriate profile from the nginx configuration.
 
 ---
 

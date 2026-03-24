@@ -9,15 +9,54 @@
 
 ---
 
-## Install from Git
+## Install from Marketplace (Recommended)
 
-Clone the repository into your Claude Code plugins directory:
+The plugin is published as a standalone Claude Code marketplace. Two commands and you're done:
 
 ```bash
-git clone https://github.com/trumb/claude-nginx-hardening.git
+# Step 1: Add the marketplace (one-time setup)
+claude plugin marketplace add trumb/claude-nginx-hardening
+
+# Step 2: Install the plugin
+claude plugin install claude-nginx-hardening
 ```
 
-The plugin is self-contained. All scripts use Python stdlib only -- no `pip install` required.
+### Scope Options
+
+By default the plugin installs at **user** scope (available in all projects). You can also install per-project:
+
+```bash
+# User-wide (default)
+claude plugin install claude-nginx-hardening --scope user
+
+# Project-only
+claude plugin install claude-nginx-hardening --scope project
+```
+
+### Updating
+
+To pull the latest version:
+
+```bash
+claude plugin marketplace update claude-nginx-hardening
+claude plugin install claude-nginx-hardening
+```
+
+---
+
+## Install via --plugin-dir (Manual)
+
+If you prefer not to use the marketplace, you can clone the repo and load it directly:
+
+```bash
+# Clone the repo
+git clone https://github.com/trumb/claude-nginx-hardening.git ~/.claude/plugins/custom/claude-nginx-hardening
+
+# Launch Claude Code with the plugin loaded
+claude --plugin-dir ~/.claude/plugins/custom/claude-nginx-hardening
+```
+
+This approach loads the plugin for a single session only.
 
 ---
 
@@ -94,3 +133,15 @@ For full functionality, the plugin needs:
 | `/etc/nginx/sites-enabled/` | Read+Write | Deploying server block changes (enforcement mode only) |
 
 Read-only operations (Recommendation mode) only need read access.
+
+---
+
+## Uninstall
+
+```bash
+# Remove the plugin
+claude plugin remove claude-nginx-hardening
+
+# Optionally remove the marketplace
+claude plugin marketplace remove claude-nginx-hardening
+```
